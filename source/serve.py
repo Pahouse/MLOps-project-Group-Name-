@@ -11,7 +11,8 @@ ingress rules in infra/digitalocean/app.yaml route to):
 
     GET  /health        200 once the model is loaded
     GET  /version       model version + training time (models/model/version.json)
-    POST /invocations   predict, body: {"instances": ["<base64 image>", ...]}
+    POST /invocations   predict, body: raw image bytes (e.g. image/jpeg),
+                        or JSON {"instances": ["<base64 image>", ...]}
     POST /infer         same as /invocations
     GET  /drift?days=7  drift check over the requests served so far
 
@@ -27,7 +28,8 @@ Differences from deployment.py:
 from contextlib import asynccontextmanager
 import threading
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 import mlflow.pyfunc
 
 # Reuse the drift + version logic from deployment.py so there is one source
@@ -75,7 +77,25 @@ def health():
 
 @app.post("/invocations")
 @app.post("/infer")
-def invocations(payload: dict = Body(...)):
+async def invocations(request: Request):
+    # Two accepted bodies:
+    # - raw image bytes (any non-JSON Content-Type, e.g. image/jpeg or
+    #   application/octet-stream): one image per request
+    # - JSON {"instances": ["<base64 image>", ...]}
+    content_type = request.headers.get("content-type", "")
+    if not content_type.startswith("application/json"):
+        body = await request.body()
+        if not body:
+            raise HTTPException(status_code=400, detail="Empty request body, expected image bytes")
+        return await run_in_threadpool(_predict, [body])
+
+    try:
+        payload = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="JSON body must be an object")
+
     # Accept MLflow's "inputs" key as well as "instances"/"data"
     if "inputs" in payload and "instances" not in payload:
         payload = {"instances": payload["inputs"]}
@@ -87,6 +107,11 @@ def invocations(payload: dict = Body(...)):
             detail='Expected a JSON body like {"instances": ["<base64-encoded image>", ...]}',
         )
 
+    return await run_in_threadpool(_predict, instances)
+
+
+def _predict(instances):
+    # Runs in a worker thread: model inference is blocking (torch).
     with _predict_lock:
         result = _model.predict(None, {"instances": instances})
 
