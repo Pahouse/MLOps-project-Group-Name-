@@ -19,7 +19,7 @@ func (m *Pipeline) Env(
 	source *dagger.Directory,
 ) *dagger.Container {
 	return dag.Container().
-		From("python:3.10-slim").
+		From("python:3.12-slim").
 		WithMountedCache("/root/.cache/pip", dag.CacheVolume("pip-cache")). // reuse downloaded wheels
 		// CPU-only torch wheels: much smaller than the default CUDA build
 		WithEnvVariable("PIP_EXTRA_INDEX_URL", "https://download.pytorch.org/whl/cpu").
@@ -69,7 +69,7 @@ func (m *Pipeline) trained(source *dagger.Directory) *dagger.Container {
 		WithExec([]string{"python", "./source/training.py"})
 }
 
-// ServeImage builds the slim serving image: a fresh python:3.10-slim with
+// ServeImage builds the slim serving image: a fresh python:3.12-slim with
 // ONLY what is needed to answer prediction requests. It does not build on
 // Env, which has the whole dev requirements.txt (jupyter, ruff, ...) and the
 // whole repo.
@@ -92,7 +92,7 @@ func (m *Pipeline) ServeImage(
 	baseline := m.trained(source).File("/app/artifacts/drift_baseline_stats.json")
 
 	return dag.Container().
-		From("python:3.10-slim"). // must match the model's python_env.yaml (3.10)
+		From("python:3.12-slim"). // must match the model's python_env.yaml (3.12)
 		WithMountedCache("/root/.cache/pip", dag.CacheVolume("pip-cache")).
 		// CPU-only torch: the CUDA build is several GB and the server has no GPU
 		WithEnvVariable("PIP_EXTRA_INDEX_URL", "https://download.pytorch.org/whl/cpu").
@@ -177,6 +177,8 @@ func (m *Pipeline) Test(
 	source *dagger.Directory,
 ) (string, error) {
 	return m.Env(source).
+		// Test-only tools, kept out of the pinned requirements.txt
+		WithExec([]string{"pip", "install", "ruff", "pytest"}).
 		WithExec([]string{"ruff", "check", "."}).
 		WithExec([]string{"pytest", "-q"}).
 		Stdout(ctx)
