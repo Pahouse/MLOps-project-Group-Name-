@@ -51,14 +51,14 @@ jobs:
       - name: Deploy to Azure Container Apps
         id: deploy
         env:
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_CLIENT_SECRET: ${{ secrets.PASSWORD }}
         run: |
           FQDN=$(dagger call deploy-azure \
             --owner "${{ github.repository_owner }}" \
             --tag "${{ github.sha }}" \
-            --client-id "${{ secrets.AZURE_CLIENT_ID }}" \
+            --client-id "${{ secrets.APPID }}" \
             --client-secret env:AZURE_CLIENT_SECRET \
-            --tenant-id "${{ secrets.AZURE_TENANT_ID }}")
+            --tenant-id "${{ secrets.TENANT }}")
           echo "Deployed to https://$FQDN"
           echo "fqdn=$FQDN" >> "$GITHUB_OUTPUT"
 
