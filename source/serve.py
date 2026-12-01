@@ -1,6 +1,6 @@
 """
 Production model server - this is what runs inside the Docker image on
-DigitalOcean App Platform.
+DigitalOcean App Platform
 
 Run it from the project root (the folder that contains source/ and models/):
 
