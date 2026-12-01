@@ -62,6 +62,10 @@ func (m *Pipeline) Deploy(
 // run is cached and not repeated.
 func (m *Pipeline) trained(source *dagger.Directory) *dagger.Container {
 	return m.Env(source).
+		// Fetch the DVC-tracked data (data/*/metadata.csv) that is git-ignored.
+		// .git is excluded from the source, so tell DVC to run without git.
+		WithExec([]string{"sh", "-c",
+			"printf '[core]\\n    no_scm = true\\n' > .dvc/config.local && dvc pull"}).
 		WithExec([]string{"python", "./source/training.py"})
 }
 
