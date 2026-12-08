@@ -42,7 +42,7 @@ dagger call deploy export --path ./models/model   # train + export the servable 
 
 ### Locally with Python
 
-Requires Python 3.12.
+Requires Python 3.13.
 
 ```bash
 pip install -r requirements.txt
