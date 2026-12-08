@@ -38,7 +38,28 @@ jobs:
           curl -fsSL https://dl.dagger.io/dagger/install.sh | DAGGER_VERSION=0.21.8 BIN_DIR=$HOME/.local/bin sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           $HOME/.local/bin/dagger version
-      - name: Train, build and push serving image
+      - name: Train and export the model
+        # Exported outside the checkout: a new file in the repo folder would
+        # change Dagger's source and make the publish step below retrain.
+        # Same Dagger engine as the next steps, so they reuse this training run.
+        run: |
+          dagger call deploy export --path "$RUNNER_TEMP/export"
+          mkdir -p "$RUNNER_TEMP/model-artifact"
+          cp "$RUNNER_TEMP/export/python_model.pkl" "$RUNNER_TEMP/model-artifact/model.pkl"
+
+      - name: Upload model artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: model
+          path: ${{ runner.temp }}/model-artifact/model.pkl
+
+      - name: Validate model (course validator)
+        # Fails the job, so a wrong model is never deployed
+        uses: lasselundstenjensen/itu-sdse-project-model-validator@main
+        with:
+          artifact_name: model
+
+      - name: Build and push serving image
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
