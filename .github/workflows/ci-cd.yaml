@@ -38,6 +38,7 @@ jobs:
     permissions:
       contents: read
       packages: write   # lets GITHUB_TOKEN push to ghcr.io
+      actions: read     # lets the wait step list this run's artifacts
     steps:
       - uses: actions/checkout@v4
 
@@ -71,6 +72,22 @@ jobs:
         with:
           name: model
           path: ${{ runner.temp }}/model-artifact/model.pkl
+          if-no-files-found: error  # default only warns, then the validator can't find the artifact
+
+      - name: Wait until the artifact is listed
+        # The artifact service can lag right after an upload; the validator's
+        # download then fails with "Artifact not found for name: model".
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 12); do
+            if gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+                 --jq '.artifacts[].name' | grep -qx model; then
+              echo "Artifact 'model' is listed"; exit 0
+            fi
+            echo "[$i] not listed yet, waiting 10s..."; sleep 10
+          done
+          echo "::warning::Artifact 'model' still not listed after 2 min, trying the validator anyway"
 
       - name: Validate model (course validator)
         # Fails the job, so a wrong model is never deployed
