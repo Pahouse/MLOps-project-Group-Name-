@@ -21,6 +21,15 @@ jobs:
       - name: Lint and unit tests
         run: dagger call test
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tests/go.mod
+          cache: false  # tests/ has no go.sum (no dependencies)
+
+      - name: Go tests (fast ones; the training test runs in the deploy job)
+        working-directory: tests
+        run: go test -short -v ./...
+
   deploy:
     needs: test
     # Only deploy from main, never from pull requests
@@ -46,6 +55,16 @@ jobs:
           dagger call deploy export --path "$RUNNER_TEMP/export"
           mkdir -p "$RUNNER_TEMP/model-artifact"
           cp "$RUNNER_TEMP/export/python_model.pkl" "$RUNNER_TEMP/model-artifact/model.pkl"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tests/go.mod
+          cache: false  # tests/ has no go.sum (no dependencies)
+
+      - name: Go test - training produces the model artifacts
+        # Runs `dagger call train`; reuses the training run from the step above
+        working-directory: tests
+        run: go test -v -run TestTrainingProducesModelArtifact ./...
 
       - name: Upload model artifact
         uses: actions/upload-artifact@v7.0.2

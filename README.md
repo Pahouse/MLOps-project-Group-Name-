@@ -59,9 +59,15 @@ model (`models/model/`, with `python_model.pkl`) is created by `deployment.py`.
 `.github/workflows/ci-cd.yaml`:
 
 - **Pull requests:** `dagger call test`.
-- **Push to `main`:** test, then train, build the serving image and push it to
-  `ghcr.io/<owner>/model-serve:<commit sha>`, update the Azure Container App to that image,
-  and check `/health`.
+- **Push to `main`:** test, then:
+  1. train the model and export it (`dagger call deploy export`)
+  2. upload it as the workflow artifact `model` (`model.pkl`, downloadable from the run's
+     page under *Artifacts*)
+  3. validate it with the course's
+     [model validator](https://github.com/lasselundstenjensen/itu-sdse-project-model-validator),
+     which checks predictions on a clean and a dirty test image; if it fails, nothing is deployed
+  4. build the serving image and push it to `ghcr.io/<owner>/model-serve:<commit sha>`
+  5. update the Azure Container App to that image and check `/health`
 
 Required repository secrets (Settings → Secrets and variables → Actions): `APPID`,
 `PASSWORD`, `TENANT` (the Azure service principal).
@@ -82,85 +88,3 @@ curl -X POST -H "Content-Type: image/jpeg" --data-binary @vial.jpg \
   https://mlops-itu-jtk.nicebay-c26e97a7.norwayeast.azurecontainerapps.io/invocations
 ```
 
----
-
-# Assignment
-
-## Task
-
-Based on the input provided (see below), fork the repository and restructure the code to adhere to the concepts and ideas you have seen throughout the course. The diagram below provides a detailed overview of the structure that the solution is expected to follow.
-
-![Project architecture](./docs/project-architecture.png)
-
-For the exam submission, we expect you to submit a pdf containing:
-- the list of members of the group
-- the link to the github.com public repository hosting your solution
-  - following the above, there is *no need* to invite the teaching staff as collaborators
-
-The repository linked in the submission should contain:
-
-- A README.md file that describes the project
-- GitHub automation workflow
-- Dagger workflow (in Go)
-- All history
-
-## Inputs
-
-You are given the following material:
-- Python monoliths (see `notebooks` folder)
-- Raw input data (pulled from the object store by the training notebook)
-- Group login to https://sdse-event-engine-r5ih8.ondigitalocean.app/ for monitoring deployed model
-- DigitalOcean App Platform spec for the deployment (see `infra/digitalocean/app.yaml`)
-
-## Outputs
-
-- Your GitHub repository (including all history)
-  - A README.md file that describes the project
-  - GitHub automation workflow
-  - Dagger workflow (in Go)
-- Model artifacts produced by GitHub workflow
-- Hosted endpoint in DigitalOcean
-  - /health that returns {"status": "ok"}
-  - /invocations that take binary image payload
-  - /drift that returns model/data drift information
-
-> **NOTE:**
-> The Dagger workflow can be run locally or inside the GitHub workflow—both are viable options during development.
->
-> The Dagger workflow can run locally and can also be made to produce outputs locally during development. But when wrapping the Dagger workflow in a GitHub workflow, the output is instead stored inside the GitHub runner (i.e. a virtual machine).
->
-> Use the publicly available [`actions/upload-artifact`](https://github.com/actions/upload-artifact) to store the model artifact in the GitHub worklow pipeline.
->
-> This model artifact can then be picked up by the [action provided](https://github.com/lasselundstenjensen/itu-sdse-project-model-validator), which will run some inference tests to ensure that the correct model was trained.
-
-## How will we assess
-
-Below, we provide information on how we will assess the submission clustered around several aspects. The groups are expected to be of size 4, and you're expected to use pull requests and tests.
-
-### Versioning
-
-- Use of Git (semantic commit messages, branches, branch longevity, commit frequency/size)
-- Management of data and artifacts
-- Use of pull requests
-
-### Programming
-
-- Decomposition of Python notebook
-- Adherance to standard data science MLOps project structure
-- Presence of tests
-
-### Workflow automation
-
-- Presence of a workflow that trains the model
-- Presence of a workflow that tests the model
-- Structure of Dagger workflow
-- Orchestration of Dagger workflow through GitHub workflow
-
-### Documentation (README.md)
-
-- Description of project structure
-- How to run the code and generate the model artifact
-
-## Questions
-
-If you have any questions about the information shared here, please feel free to post them on Learnit. Answers to private emails on this topic will also be shared on Learnit, along with the original email content, so that everyone has access to the same information.
